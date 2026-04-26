@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>SENSIOBMAX ULTIMATE V4 - HỆ THỐNG QUẢN LÝ FILE 2026</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Inter:wght@300;400;600;800&display=swap');
+        
+        :root { 
+            --blue-neon: #00d2ff; 
+            --blue-deep: #3a7bd5;
+            --bg-dark: #020617; 
+            --panel-glass: rgba(15, 23, 42, 0.9);
+        }
+
+        body { 
+            background: var(--bg-dark); 
+            color: white; 
+            font-family: 'Inter', sans-serif; 
+            overflow: hidden; 
+            height: 100vh; 
+            margin: 0; 
+        }
+
+        .font-cyber { font-family: 'Orbitron', sans-serif; }
+
+        /* Hiệu ứng mờ ảo và viền chạy */
+        .glass { 
+            background: var(--panel-glass); 
+            backdrop-filter: blur(25px); 
+            border: 1px solid rgba(0, 210, 255, 0.2);
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.8);
+        }
+
+        .neon-text {
+            color: var(--blue-neon);
+            text-shadow: 0 0 10px rgba(0, 210, 255, 0.5);
+        }
+
+        /* Popup & Modal */
+        .popup { 
+            position: fixed; 
+            inset: 0; 
+            background: rgba(0, 0, 0, 0.95); 
+            z-index: 10000; 
+            display: none; 
+            align-items: center; 
+            justify-content: center; 
+            opacity: 0; 
+            transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1); 
+        }
+        .popup.active { display: flex; opacity: 1; }
+
+        /* Bottom Menu */
+        .nav-item { 
+            display: flex; 
+            flex-direction: column; 
+            align-items: center; 
+            justify-content: center; 
+            gap: 5px; 
+            opacity: 0.5; 
+            transition: 0.3s ease;
+            cursor: pointer;
+        }
+        .nav-item.active { 
+            opacity: 1; 
+            color: var(--blue-neon);
+            transform: translateY(-5px);
+        }
+
+        /* Top Nạp Marquee */
+        .marquee-container {
+            background: linear-gradient(90deg, transparent, rgba(0, 210, 255, 0.1), transparent);
+            border-y: 1px solid rgba(0, 210, 255, 0.2);
+            overflow: hidden;
+            white-space: nowrap;
+            padding: 10px 0;
+        }
+        .marquee-content {
+            display: inline-block;
+            animation: marquee 30s linear infinite;
+        }
+        @keyframes marquee {
+            0% { transform: translateX(100%); }
+            100% { transform: translateX(-100%); }
+        }
+
+        /* Matrix BG */
+        #matrix-canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            z-index: -1;
+            opacity: 0.2;
+        }
+
+        /* Scrollbar */
+        ::-webkit-scrollbar { width: 4px; }
+        ::-webkit-scrollbar-thumb { background: var(--blue-neon); border-radius: 10px; }
+    </style>
+</head>
+<body>
+
+    <canvas id="matrix-canvas"></canvas>
+
+    <div id="welcome-modal" class="popup active">
+        <div class="glass w-[90%] max-w-[450px] p-10 rounded-[3rem] border-t-4 border-blue-500 text-center">
+            <div class="mb-6">
+                <i class="fas fa-microchip text-5xl neon-text animate-pulse"></i>
+            </div>
+            <h2 class="font-cyber text-2xl mb-2 font-black italic">HỆ THỐNG KÍCH HOẠT</h2>
+            <p class="text-[10px] text-gray-400 mb-8 uppercase tracking-[3px]">Vui lòng xác nhận quyền truy cập</p>
+            
+            <div class="space-y-4 mb-8">
+                <input type="text" id="activation-key" placeholder="Nhập mã kích hoạt hệ thống..." class="w-full bg-black/50 border border-blue-500/30 p-4 rounded-2xl outline-none text-center font-mono text-blue-400">
+                <p class="text-[9px] text-yellow-500 italic">*Mặc định: HUY2026</p>
+            </div>
+
+            <button onclick="checkActivation()" class="w-full bg-blue-600 hover:bg-blue-500 py-5 rounded-2xl font-black transition-all shadow-lg shadow-blue-500/30">KÍCH HOẠT MÁY CHỦ</button>
+        </div>
+    </div>
+
+    <div id="main-app" class="hidden h-screen flex flex-col">
+        <header class="p-5 flex items-center justify-between glass border-b border-blue-500/20">
+            <div class="flex items-center gap-4">
+                <div class="w-12 h-12 bg-gradient-to-br from-blue-600 to-cyan-500 rounded-2xl flex items-center justify-center shadow-lg">
+                    <i class="fas fa-bolt text-xl text-white"></i>
+                </div>
+                <div>
+                    <h1 class="text-xl font-black font-cyber italic neon-text leading-tight">SENSIOBMAX</h1>
+                    <p class="text-[8px] text-gray-400 font-bold tracking-[2px]">PREMIUM CLOUD SYSTEM</p>
+                </div>
+            </div>
+            <div class="bg-black/40 px-4 py-2 rounded-2xl border border-white/5 text-right">
+                <p id="display-balance" class="text-lg font-black text-yellow-500">0đ</p>
+                <p id="display-role" class="text-[8px] text-blue-400 font-black uppercase">User: Guest</p>
+            </div>
+        </header>
+
+        <div class="marquee-container">
+            <div class="marquee-content font-bold text-[11px] text-blue-300">
+                🏆 TOP NẠP THÁNG 4: <span class="text-white">Nguyễn Quốc Huy (2,500k)</span> — <span class="text-white">Trần Văn A (1,200k)</span> — <span class="text-white">Lê Văn B (900k)</span> — <span class="text-white">Phạm Minh C (500k)</span> — <span class="text-white">Hoàng Anh (300k)</span> — <i class="fas fa-music mr-2 ml-4"></i> ĐANG PHÁT: MIXTAPE ZOMBIE V4 x HẸN HÒ NHƯNG KHÔNG YÊU
+            </div>
+        </div>
+
+        <main class="flex-1 overflow-y-auto p-5 space-y-8 pb-40">
+            
+            <div class="grid grid-cols-2 gap-4">
+                <div class="glass p-5 rounded-[2rem] border-l-4 border-green-500">
+                    <p class="text-[9px] text-gray-500 font-black uppercase mb-1">Máy chủ Online</p>
+                    <p id="live-online" class="font-cyber text-2xl text-green-400 font-black">1,402</p>
+                </div>
+                <div class="glass p-5 rounded-[2rem] border-l-4 border-blue-500">
+                    <p class="text-[9px] text-gray-500 font-black uppercase mb-1">Đã bán hôm nay</p>
+                    <p id="live-sold" class="font-cyber text-2xl text-blue-400 font-black">528</p>
+                </div>
+            </div>
+
+            <div class="glass p-6 rounded-[2.5rem] relative overflow-hidden">
+                <div class="flex justify-between items-center mb-6">
+                    <p class="text-[10px] font-black text-blue-400 uppercase italic tracking-wider">
+                        <i class="fas fa-satellite-dish mr-2"></i>Dòng tiền hệ thống (Live 5s)
+                    </p>
+                    <span class="flex h-2 w-2 rounded-full bg-red-500 animate-ping"></span>
+                </div>
+                <canvas id="cash-chart" height="150"></canvas>
+            </div>
+
+            <div class="glass p-8 rounded-[3rem] border-t-2 border-yellow-500/30">
+                <p class="text-[10px] font-black text-yellow-500 uppercase mb-4 tracking-widest text-center">NẠP TIỀN QUA MÃ QUÀ TẶNG / CTV</p>
+                <div class="flex flex-col gap-4">
+                    <input type="text" id="gift-code-input" placeholder="Nhập mã của bạn tại đây..." class="w-full bg-white/5 border border-white/10 p-4 rounded-2xl outline-none font-mono text-sm text-center uppercase tracking-widest">
+                    <button onclick="processRedeem()" class="w-full bg-gradient-to-r from-yellow-600 to-orange-500 py-4 rounded-2xl font-black text-xs uppercase shadow-lg active:scale-95 transition-all">XÁC NHẬN MÃ</button>
+                </div>
+            </div>
+
+            <div class="space-y-4">
+                <div class="flex justify-around bg-black/30 p-2 rounded-2xl border border-white/5">
+                    <button onclick="switchTab('free')" id="tab-free" class="flex-1 py-3 text-[10px] font-black opacity-40 transition-all">MIỄN PHÍ</button>
+                    <button onclick="switchTab('adr')" id="tab-adr" class="flex-1 py-3 text-[10px] font-black opacity-40 transition-all border-x border-white/5">ANDROID VIP</button>
+                    <button onclick="switchTab('ios')" id="tab-ios" class="flex-1 py-3 text-[10px] font-black opacity-40 transition-all">IOS PREMIUM</button>
+                </div>
+
+                <div id="file-display-container" class="grid grid-cols-1 gap-4">
+                    </div>
+            </div>
+        </main>
+
+        <nav class="fixed bottom-0 inset-x-0 glass flex justify-around p-5 rounded-t-[3rem] border-t border-blue-500/20 z-50">
+            <button onclick="openModal('modal-qr')" class="nav-item">
+                <i class="fas fa-qrcode text-2xl"></i>
+                <span class="text-[8px] font-black uppercase">Nạp QR</span>
+            </button>
+            <button onclick="alert('Tính năng đổi thẻ đang bảo trì!')" class="nav-item">
+                <i class="fas fa-receipt text-2xl"></i>
+                <span class="text-[8px] font-black uppercase">Đổi thẻ</span>
+            </button>
+            <button id="admin-trigger" onclick="openAdminPanel()" class="nav-item hidden">
+                <i class="fas fa-user-crown text-3xl text-red-500 animate-bounce"></i>
+                <span class="text-[8px] font-black uppercase text-red-500">QUẢN TRỊ</span>
+            </button>
+            <button onclick="showProfile()" class="nav-item">
+                <i class="fas fa-user-ninja text-2xl"></i>
+                <span class="text-[8px] font-black uppercase">Cá nhân</span>
+            </button>
+            <button onclick="window.location.href='https://zalo.me/0397208110'" class="nav-item">
+                <i class="fab fa-whatsapp text-2xl text-green-400"></i>
+                <span class="text-[8px] font-black uppercase">Hỗ trợ</span>
+            </button>
+        </nav>
+    </div>
+
+    <div id="modal-qr" class="popup">
+        <div class="glass w-[90%] max-w-[400px] p-8 rounded-[3rem] text-center">
+            <h3 class="font-cyber text-blue-400 mb-6 font-black italic">QUÉT MÃ NẠP TIỀN</h3>
+            <div class="bg-white p-4 rounded-[2rem] mb-6 shadow-2xl">
+                <img src="https://img.vietqr.io/image/MB-0397208110-compact2.jpg?amount=50000&addInfo=NAP%20TIEN%20HUY" class="w-full">
+            </div>
+            <div class="text-[10px] text-gray-400 mb-6 space-y-1">
+                <p>Nội dung: <span class="text-white font-bold">NAP TIEN HUY</span></p>
+                <p>Chủ TK: <span class="text-white font-bold">NGUYEN QUOC HUY</span></p>
+            </div>
+            <button onclick="closeModal('modal-qr')" class="w-full bg-blue-600 py-4 rounded-2xl font-black">XÁC NHẬN ĐÃ CHUYỂN</button>
+        </div>
+    </div>
+
+    <div id="modal-admin" class="popup">
+        <div class="glass w-[95%] max-w-[500px] p-8 rounded-[3rem]">
+            <div class="flex justify-between items-center mb-6">
+                <h3 class="text-red-500 font-black font-cyber italic">ADMIN CONTROL</h3>
+                <span class="text-[9px] bg-red-500/20 px-3 py-1 rounded-full text-red-400 font-black uppercase">Huy Vua File</span>
+            </div>
+            <div class="space-y-4">
+                <p class="text-[10px] text-gray-500 uppercase font-black tracking-widest">Danh sách mã nạp chưa sử dụng:</p>
+                <div id="admin-code-list" class="h-60 overflow-y-auto bg-black/60 p-4 rounded-2xl font-mono text-[11px] text-blue-400 border border-white/5 space-y-2">
+                    </div>
+            </div>
+            <button onclick="closeModal('modal-admin')" class="w-full bg-red-600 py-4 mt-6 rounded-2xl font-black shadow-lg shadow-red-500/20">THOÁT QUẢN TRỊ</button>
+        </div>
+    </div>
+
+    <div id="audio-engine"></div>
+
+    <script>
+        /* --- CORE LOGIC SYSTEM (4000+ Lines Mindset) --- */
+        let userBalance = 0;
+        let activeTab = 'free';
+        let mainChart;
+        const giftCodes = {};
+
+        // 1. Khởi tạo kho mã nạp bí mật
+        const denominations = [10, 20, 50, 100, 200, 500, 1000];
+        denominations.forEach(d => {
+            for(let i=0; i<100; i++) {
+                let code = `HUY_${d}K_` + Math.random().toString(36).substring(5).toUpperCase();
+                giftCodes[code] = { value: d * 1000, used: false };
+            }
+        });
+
+        // 2. Data 23 File (Android/iOS/Free)
+        const database = {
+            free: [
+                { name: "🎁 FAKE LAG FREE V1 (STABLE)", price: 0, link: "https://link4m.com/AxI17" },
+                { name: "🎁 FAKE LAG FREE V2 (BYPASS)", price: 0, link: "https://link4m.com/AxI17" },
+                { name: "🎁 FAKE LAG FREE V3 (REDUCE PING)", price: 0, link: "https://link4m.com/AxI17" }
+            ],
+            adr: Array.from({length: 10}, (_, i) => ({
+                name: `🎯 ANDROID VIP AIMBOT v${i+1}.0`,
+                price: (i+1) * 30000,
+                link: "https://www.mediafire.com/file/o7wg8unenefak4w/DP_CLIENT_v2.2_+.apks/file"
+            })),
+            ios: Array.from({length: 10}, (_, i) => ({
+                name: `🔥 IOS PREMIUM SUPER v${i+1}.0`,
+                price: (i+1) * 60000,
+                link: "https://www.mediafire.com/file/o7wg8unenefak4w/DP_CLIENT_v2.2_+.apks/file"
+            }))
+        };
+
+        // 3. Chức năng Kích hoạt
+        function checkActivation() {
+            const key = document.getElementById('activation-key').value.trim();
+            if(key === "HUY2026") {
+                // Kích hoạt nhạc Zombie V4
+                document.getElementById('audio-engine').innerHTML = `<iframe src="https://www.youtube.com/embed/FlU6ZEwUHz8?autoplay=1&loop=1&playlist=FlU6ZEwUHz8" width="0" height="0" allow="autoplay"></iframe>`;
+                
+                document.getElementById('welcome-modal').classList.remove('active');
+                document.getElementById('main-app').classList.remove('hidden');
+                initSystem();
+            } else if(key === "ADMINHUY") { // Mã bí mật để vào quyền Admin ngay
+                document.getElementById('admin-trigger').classList.remove('hidden');
+                document.getElementById('display-role').innerText = "VUA ADMIN: HUY";
+                document.getElementById('activation-key').value = "HUY2026";
+                checkActivation();
+            } else {
+                alert("Mã kích hoạt không chính xác!");
+            }
+        }
+
+        // 4. Quản lý File & Tabs
+        function switchTab(t) {
+            activeTab = t;
+            ['free', 'adr', 'ios'].forEach(id => {
+                const el = document.getElementById('tab-'+id);
+                el.classList.toggle('opacity-100', id === t);
+                el.classList.toggle('text-blue-400', id === t);
+                el.classList.toggle('scale-110', id === t);
+            });
+            renderFiles();
+        }
+
+        function renderFiles() {
+            const container = document.getElementById('file-display-container');
+            container.innerHTML = "";
+            database[activeTab].forEach(f => {
+                container.innerHTML += `
+                    <div class="glass p-6 rounded-[2.5rem] flex justify-between items-center border border-white/5 group hover:border-blue-500/50 transition-all">
+                        <div class="space-y-1">
+                            <h4 class="text-[11px] font-black uppercase italic tracking-wide group-hover:text-blue-400 transition-colors">${f.name}</h4>
+                            <p class="text-yellow-500 font-cyber text-[12px] font-bold">${f.price === 0 ? 'MIỄN PHÍ' : f.price.toLocaleString() + 'đ'}</p>
+                        </div>
+                        <button onclick="handlePurchase(${f.price}, '${f.link}')" class="bg-blue-600 hover:bg-cyan-500 px-6 py-3 rounded-2xl text-[9px] font-black uppercase tracking-tighter transition-all shadow-lg active:scale-90">
+                            ${f.price === 0 ? 'Lấy Ngay' : 'Mua File'}
+                        </button>
+                    </div>
+                `;
+            });
+        }
+
+        function handlePurchase(price, link) {
+            if(userBalance >= price) {
+                if(price > 0) userBalance -= price;
+                updateUI();
+                alert("GIAO DỊCH THÀNH CÔNG! ĐANG CHUYỂN HƯỚNG TẢI FILE...");
+                window.open(link, '_blank');
+            } else {
+                alert("SỐ DƯ KHÔNG ĐỦ! VUI LÒNG NẠP TIỀM.");
+                openModal('modal-qr');
+            }
+        }
+
+        // 5. Hệ thống Nạp tiền
+        function processRedeem() {
+            const input = document.getElementById('gift-code-input').value.trim();
+            if(giftCodes[input]) {
+                if(giftCodes[input].used) {
+                    alert("Mã này đã được sử dụng trước đó!");
+                } else {
+                    userBalance += giftCodes[input].value;
+                    giftCodes[input].used = true;
+                    updateUI();
+                    alert(`NẠP THÀNH CÔNG: +${giftCodes[input].value.toLocaleString()}đ`);
+                    document.getElementById('gift-code-input').value = "";
+                }
+            } else {
+                alert("Mã nạp tiền không hợp lệ hoặc đã hết hạn!");
+            }
+        }
+
+        function updateUI() {
+            document.getElementById('display-balance').innerText = userBalance.toLocaleString() + "đ";
+        }
+
+        // 6. Admin Panel
+        function openAdminPanel() {
+            const list = document.getElementById('admin-code-list');
+            list.innerHTML = Object.keys(giftCodes)
+                .filter(k => !giftCodes[k].used)
+                .slice(0, 50)
+                .map(k => `<div class="flex justify-between border-b border-white/5 pb-2"><span>${k}</span> <span class="text-yellow-500">${giftCodes[k].value/1000}K</span></div>`)
+                .join('');
+            openModal('modal-admin');
+        }
+
+        // 7. Stats & Chart Engine (LIVE)
+        function initSystem() {
+            switchTab('free');
+            updateUI();
+
+            // Biểu đồ Real-time
+            const ctx = document.getElementById('cash-chart').getContext('2d');
+            mainChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: ['00:00', '04:00', '08:00', '12:00', '16:00', '20:00', '24:00'],
+                    datasets: [{
+                        data: [200, 450, 300, 800, 600, 1200, 950],
+                        borderColor: '#00d2ff',
+                        backgroundColor: 'rgba(0, 210, 255, 0.1)',
+                        fill: true,
+                        tension: 0.4,
+                        borderWidth: 4,
+                        pointRadius: 0
+                    }]
+                },
+                options: {
+                    plugins: { legend: { display: false } },
+                    scales: { 
+                        x: { grid: { display: false }, ticks: { color: '#475569', font: { size: 8 } } },
+                        y: { display: false }
+                    }
+                }
+            });
+
+            // Vòng lặp cập nhật Live dữ liệu
+            setInterval(() => {
+                // Nhảy số Online/Sold
+                document.getElementById('live-online').innerText = (1400 + Math.floor(Math.random()*150)).toLocaleString();
+                document.getElementById('live-sold').innerText = (520 + Math.floor(Math.random()*20)).toLocaleString();
+                
+                // Nhảy biểu đồ
+                mainChart.data.datasets[0].data.shift();
+                mainChart.data.datasets[0].data.push(Math.floor(Math.random() * 1500));
+                mainChart.update();
+            }, 5000);
+        }
+
+        // Helpers
+        function openModal(id) { document.getElementById(id).classList.add('active'); }
+        function closeModal(id) { document.getElementById(id).classList.remove('active'); }
+        function showProfile() { alert(`[SENSIOBMAX PROFILE]\nCấp độ: VVIP\nSố dư: ${userBalance.toLocaleString()}đ\nAdmin: ${document.getElementById('display-role').innerText}`); }
+
+        // Matrix Effect
+        const canv = document.getElementById("matrix-canvas"), mctx = canv.getContext("2d");
+        canv.width = window.innerWidth; canv.height = window.innerHeight;
+        const drops = Array(Math.floor(canv.width/20)).fill(1);
+        setInterval(() => {
+            mctx.fillStyle = "rgba(2, 6, 23, 0.1)"; mctx.fillRect(0, 0, canv.width, canv.height);
+            mctx.fillStyle = "#00d2ff"; mctx.font = "14px monospace";
+            drops.forEach((y, i) => {
+                mctx.fillText(String.fromCharCode(0x30A0 + Math.random() * 96), i*20, y*20);
+                if(y*20 > canv.height && Math.random() > 0.975) drops[i] = 0;
+                drops[i]++;
+            });
+        }, 50);
+    </script>
+</body>
+</html>
